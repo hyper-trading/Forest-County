@@ -4100,7 +4100,8 @@ fitUI(); addEventListener('resize', fitUI);
   for (let k = 0; k < stops.length - 1; k++) { const seg = path(nearest(...stops[k]), nearest(...stops[k + 1])); if (seg.length) tour = tour.concat(tour.length ? seg.slice(1) : seg); }
   if (tour.length > 10) {
     ROUTE = tour; routeLen = [0]; let acc = 0; for (let i = 1; i < ROUTE.length; i++) { acc += Math.hypot(ROUTE[i][0] - ROUTE[i - 1][0], ROUTE[i][1] - ROUTE[i - 1][1]); routeLen.push(acc); } ROUTE_TOTAL = acc;
-    car.d = 0;
+    // start the day parked by Marché Atwater in Saint-Henri, far from home
+    { const [mx, mz] = fromSH(30, -50); let bi = 0, bd = 1e18; ROUTE.forEach((p, i) => { const d = (p[0] - mx) ** 2 + (p[1] - mz) ** 2; if (d < bd) { bd = d; bi = i; } }); car.d = routeLen[bi]; }
   }
 }
 /* which animal is in the shot? */
