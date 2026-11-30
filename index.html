@@ -2890,7 +2890,7 @@ const heroClouds = {puffs: []};
   const texs = [11, 23, 37, 53, 71].map(makePuffTex);
   let cs = 9090; const cr = () => (cs = (cs * 16807) % 2147483647, (cs - 1) / 2147483646);
   const cumulus = (cx, cy, cz, size) => {
-    const add = (x, y, z, sc, tier) => { const m = new THREE.SpriteMaterial({map: texs[Math.floor(cr() * texs.length)], transparent: true, depthWrite: false, fog: false, toneMapped: false, rotation: (cr() - .5) * .3});
+    const add = (x, y, z, sc, tier) => { const m = new THREE.SpriteMaterial({map: texs[Math.floor(cr() * texs.length)], transparent: true, depthWrite: false, fog: false, rotation: (cr() - .5) * .3});
       const sp = new THREE.Sprite(m); sp.position.set(x, y, z); sp.scale.set(sc * (1.1 + cr() * .3), sc, 1); sp.renderOrder = -1; scene.add(sp); heroClouds.puffs.push({sp, tier}); };
     for (let k = 0; k < 22; k++) { const a = cr() * 6.28, r = Math.sqrt(cr()) * size; add(cx + Math.cos(a) * r * 1.4, cy + cr() * size * .12, cz + Math.sin(a) * r * .7, size * (.75 + cr() * .45), 0); }
     for (let k = 0; k < 18; k++) { const a = cr() * 6.28, r = Math.sqrt(cr()) * size * .6, up = cr(); add(cx + Math.cos(a) * r * 1.3, cy + size * (.3 + up * .45), cz + Math.sin(a) * r * .6, size * (.8 + cr() * .4) * (1 - up * .3), .55 + up * .25); }
@@ -2898,14 +2898,20 @@ const heroClouds = {puffs: []};
   };
   cumulus(-30, 70, 135, 22); cumulus(80, 86, 175, 28); cumulus(-140, 62, -90, 20); cumulus(150, 78, -40, 24); cumulus(-90, 92, 210, 26);
 }
-const _shade = new THREE.Color(), _lit = new THREE.Color();
+const _shade = new THREE.Color(), _lit = new THREE.Color(), _cn = new THREE.Vector3(), _ld = new THREE.Vector3();
+// light each puff exactly the way the old clouds are lit (same sky light, same sun, same blue glow), so both kinds match the sky
+function cloudLight(ny, out) {
+  _cn.set(0, ny, 0); if (Math.abs(ny) < .999) _cn.set(.35, ny, .25).normalize();
+  _ld.copy(sun.position).sub(sun.target.position).normalize();
+  const w = .5 * _cn.y + .5, dl = Math.max(0, _cn.dot(_ld));
+  out.copy(hemi.groundColor).lerp(hemi.color, w).multiplyScalar(hemi.intensity);
+  out.r += sun.color.r * sun.intensity * dl; out.g += sun.color.g * sun.intensity * dl; out.b += sun.color.b * sun.intensity * dl;
+  out.r += cloudMat.emissive.r * cloudMat.emissiveIntensity; out.g += cloudMat.emissive.g * cloudMat.emissiveIntensity; out.b += cloudMat.emissive.b * cloudMat.emissiveIntensity;
+  return out;
+}
 function updateHeroClouds() {
-  // take on the sky's colours like the other clouds: sunlit side tinted by the sun and horizon, shaded side by the upper sky
-  const sc = sun.color.clone().convertLinearToSRGB(), bot = sky.material.uniforms.bot.value, top = sky.material.uniforms.top.value, lum = .3 + .7 * (1 - nightAmt);
-  const warm = Math.max(0, Math.min(1, (bot.r - bot.b) * 2.2)); // how much the horizon glows (sunrise / sunset)
-  _lit.setRGB(1, 1, 1).lerp(sc, .45 + warm * .4).lerp(bot, .25 + warm * .35).multiplyScalar(lum * (1.08 + warm * .12));
-  _shade.copy(top).lerp(bot, .5).lerp(new THREE.Color(1, 1, 1), .3 - warm * .15).multiplyScalar(lum * .92);
-  for (const p of heroClouds.puffs) { p.sp.visible = !inSpace; p.sp.material.color.copy(_shade).lerp(_lit, .35 + p.tier * .65); }
+  cloudLight(-.35, _shade); cloudLight(1, _lit);
+  for (const p of heroClouds.puffs) { p.sp.visible = !inSpace; p.sp.material.color.copy(_shade).lerp(_lit, .3 + p.tier * .7); }
 }
 /* ---------- river visuals: flowing water, the waterfall, stepping stones, drinking deer ---------- */
 const STONES = [];
