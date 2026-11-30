@@ -687,6 +687,41 @@ for (let tries = 0; tries < 24000 && colliders.length < 1150; tries++) {
 
 const bark = flat(col('#5b4130'));
 const trunkPine = new THREE.CylinderGeometry(.18, .3, 3, 6).translate(0, 1.5, 0);
+inst(trunkPine, bark, pines.map(t => ({x: t.x, y: t.y, z: t.z, sx: t.s, sy: t.s, sz: t.s, ry: t.ry})));
+[[2.25, 2.4, 2.7], [1.9, 2.3, 3.8], [1.55, 2.1, 4.9], [1.15, 1.9, 5.9], [.72, 1.7, 6.8]].forEach(([rad, ht, y0], k) => {
+  const g = new THREE.ConeGeometry(rad, ht, 8).translate(0, y0, 0);
+  inst(g, flat(), pines.map(t => {
+    seed = Math.floor(t.x * 1000 + t.z * 7) % 2147483646 + 1 + k;
+    const hy = R(.9, 1.2);
+    return {x: t.x, y: t.y, z: t.z, sx: t.s, sy: t.s * hy, sz: t.s, ry: t.ry + k, c: hsl(.36 + R(-.03, .03), .62 + R(0, .15), .14 + R(0, .06) + k * .03)};
+  }));
+});
+
+const trunkLeaf = new THREE.CylinderGeometry(.2, .32, 3.6, 6).translate(0, 1.8, 0);
+inst(trunkLeaf, flat(col('#4b3326')), leafy.map(t => ({x: t.x, y: t.y, z: t.z, sx: t.s, sy: t.s, sz: t.s, ry: t.ry})));
+const blob = new THREE.IcosahedronGeometry(1, 2);
+const crowns = [];
+leafy.forEach(t => {
+  seed = Math.floor(Math.abs(t.x * 733 + t.z * 191)) % 2147483646 + 1;
+  const base = [.29 + R(0, .07), .62 + R(0, .2), .17 + R(0, .08)];
+  const n = 4 + Math.floor(rnd() * 3);
+  for (let i = 0; i < n; i++) {
+    const big = i === 0, up = big ? .5 : rnd(), sc = t.s * (big ? R(2.2, 2.6) : R(1.2, 1.8) * (1 - up * .3));
+    crowns.push({
+      x: t.x + (big ? 0 : R(-1.5, 1.5) * t.s), y: t.y + t.s * (big ? 4.6 : 3.6 + up * 2.8), z: t.z + (big ? 0 : R(-1.5, 1.5) * t.s),
+      sx: sc, sy: sc * R(.8, .95), sz: sc, ry: R(0, 6),
+      c: hsl(base[0] + R(-.01, .01), base[1], base[2] + up * .12 + R(-.02, .03))
+    });
+  }
+  /* small leaf clumps break up the outline */
+  const cy = t.y + t.s * 4.6, cr0 = t.s * 2.3;
+  for (let i = 0; i < 12; i++) {
+    const th = R(0, 6.28), ph = R(.15, 1.5), sc = t.s * R(.35, .6);
+    crowns.push({x: t.x + Math.cos(th) * Math.sin(ph) * cr0 * 1.15, y: cy + Math.cos(ph) * cr0 * .95 + .4, z: t.z + Math.sin(th) * Math.sin(ph) * cr0 * 1.15,
+      sx: sc, sy: sc * .85, sz: sc, ry: R(0, 6), c: hsl(base[0] + .01, base[1], base[2] + .05 + Math.cos(ph) * .08 + R(0, .03))});
+  }
+});
+inst(blob, new THREE.MeshStandardMaterial({color: 0xffffff, roughness: .95}), crowns);
 
 /* ---------- rocks & logs ---------- */
 seed = 99;
@@ -2927,124 +2962,6 @@ function updateHeroClouds() {
   _lit.setRGB(1, 1, 1).lerp(sc, .4).multiplyScalar(lum * 1.02);
   _shade.copy(bot).lerp(new THREE.Color(.62, .66, .8), .55).multiplyScalar(lum * .95);
   for (const p of heroClouds.puffs) { p.sp.visible = !inSpace; p.sp.material.color.copy(_shade).lerp(_lit, .35 + p.tier * .65); }
-}
-/* ---------- the forest's broadleaf trees, rebuilt like the showcase tree: real branches and leaf clusters that sway ---------- */
-{
-  const bc = document.createElement('canvas'); bc.width = 128; bc.height = 256; { const b = bc.getContext('2d'); b.fillStyle = '#6b4a32'; b.fillRect(0, 0, 128, 256);
-    for (let k = 0; k < 60; k++) { b.strokeStyle = `rgba(${30 + Math.random() * 40},${20 + Math.random() * 25},${12 + Math.random() * 15},.5)`; b.lineWidth = 1 + Math.random() * 4; const x = Math.random() * 128; b.beginPath(); b.moveTo(x, 0); b.bezierCurveTo(x + (Math.random() - .5) * 20, 80, x + (Math.random() - .5) * 20, 170, x, 256); b.stroke(); } }
-  const bt = new THREE.CanvasTexture(bc); bt.encoding = THREE.sRGBEncoding; bt.wrapS = bt.wrapT = THREE.RepeatWrapping;
-  const barkM = new THREE.MeshStandardMaterial({map: bt, roughness: .95});
-  // a leaf-cluster card: two dozen leaves with veins, drawn once
-  const lc = document.createElement('canvas'); lc.width = lc.height = 256; { const l = lc.getContext('2d'); let sd = 5; const r = () => (sd = (sd * 16807) % 2147483647, (sd - 1) / 2147483646);
-    for (let k = 0; k < 30; k++) { const a = r() * 6.28, d = Math.sqrt(r()) * 92, x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d, rot = r() * 6.28, sc = .75 + r() * .5, sh = 175 + r() * 80;
-      l.save(); l.translate(x, y); l.rotate(rot); l.scale(sc, sc); l.fillStyle = `rgb(${sh - 15},${sh},${sh - 40})`; l.beginPath(); l.moveTo(0, -26); l.bezierCurveTo(16, -12, 15, 14, 0, 28); l.bezierCurveTo(-15, 14, -16, -12, 0, -26); l.fill();
-      l.strokeStyle = 'rgba(80,110,50,.55)'; l.lineWidth = 1.6; l.beginPath(); l.moveTo(0, -24); l.lineTo(0, 26); l.stroke(); l.restore(); } }
-  const lt = new THREE.CanvasTexture(lc); lt.encoding = THREE.sRGBEncoding;
-  // three tree shapes, grown from the same rules as the showcase tree
-  const templates = [11, 29, 53].map(sd0 => {
-    let ts = sd0; const tr = () => (ts = (ts * 16807) % 2147483647, (ts - 1) / 2147483646);
-    const parts = [], tips = [];
-    const grow = (start, dir, len, r0, depth) => { const segs = 4, pts = [start.clone()]; let p = start.clone(), d = dir.clone().normalize();
-      for (let k = 0; k < segs; k++) { d.add(new THREE.Vector3((tr() - .5) * .35, (tr() - .3) * .15, (tr() - .5) * .35)).normalize(); p = p.clone().addScaledVector(d, len / segs); pts.push(p); }
-      for (let k = 0; k < segs; k++) { const a = pts[k], b = pts[k + 1], ra = r0 * (1 - k / segs * .65), rb = r0 * (1 - (k + 1) / segs * .65), L = a.distanceTo(b);
-        const gg = new THREE.CylinderGeometry(rb, ra, L * 1.04, 7, 1).translate(0, L / 2, 0); gg.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()))); gg.translate(a.x, a.y, a.z); parts.push(gg); }
-      if (depth <= 0) { tips.push(...pts.slice(2)); return; }
-      const kids = depth === 3 ? 5 : 3;
-      for (let c = 0; c < kids; c++) { const at = pts[Math.min(segs, 2 + Math.floor(tr() * (segs - 1)))], az = c / kids * 6.28 + tr() * .8, up = depth === 3 ? .55 + tr() * .35 : .2 + tr() * .5;
-        grow(at, new THREE.Vector3(Math.cos(az), up, Math.sin(az)).normalize().lerp(d, .25), len * (.62 + tr() * .15), r0 * .52, depth - 1); } };
-    grow(new THREE.Vector3(0, -.3, 0), new THREE.Vector3(.05, 1, .02), 3.4, .3, 3);
-    // merge the branch pieces (positions, normals, uvs) into one geometry
-    const gs = parts.map(g => g.toNonIndexed()); let n = 0; gs.forEach(g => n += g.attributes.position.count);
-    const P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2); let o = 0;
-    gs.forEach(g => { P.set(g.attributes.position.array, o * 3); N.set(g.attributes.normal.array, o * 3); U.set(g.attributes.uv.array, o * 2); o += g.attributes.position.count; });
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(U, 2));
-    const cards = []; for (let k = 0; k < 80; k++) { const tp = tips[Math.floor(tr() * tips.length)], r = Math.pow(tr(), .5) * 1.1, a = tr() * 6.28, b = Math.acos(tr() * 2 - 1);
-      cards.push({p: new THREE.Vector3(tp.x + Math.sin(b) * Math.cos(a) * r, tp.y + Math.cos(b) * r * .7 + .2, tp.z + Math.sin(b) * Math.sin(a) * r), e: new THREE.Euler((tr() - .5) * 2.4, tr() * 6.28, (tr() - .5) * 2.4), s: .9 + tr() * .6, l: tr()}); }
-    const top = Math.max(...tips.map(t => t.y));
-    return {geo, cards, top};
-  });
-  const groups = templates.map(() => []); leafy.forEach((t, i) => groups[i % 3].push(t));
-  const cardGeo = new THREE.PlaneGeometry(1.5, 1.5);
-  const cardMat = new THREE.MeshStandardMaterial({map: lt, alphaTest: .45, side: THREE.DoubleSide, roughness: .75, emissive: col('#2f5010'), emissiveIntensity: .3});
-  cardMat.onBeforeCompile = sh => { Object.assign(sh.uniforms, heroTree.uniforms);
-    sh.vertexShader = 'uniform float uTime, uWind;\nattribute vec2 aTree;\n' + sh.vertexShader.replace('#include <project_vertex>', `
-      vec4 mvPosition = instanceMatrix * vec4(transformed, 1.0);
-      vec3 ip = vec3(instanceMatrix[3]); vec3 wp0 = (modelMatrix * vec4(ip, 1.)).xyz;
-      float ph = dot(wp0, vec3(1.7, 2.3, 1.3)), reach = pow(clamp((wp0.y - aTree.x) / aTree.y, 0., 1.), 1.3);
-      float gust = .55 + .45 * sin(uTime * .7 + wp0.x * .05) * sin(uTime * .37 + wp0.z * .03);
-      vec3 sway = vec3(sin(uTime * 1.5 + wp0.x * .1 + wp0.y * .35) * .45 + sin(uTime * 3.4 + ph) * .1, sin(uTime * 4.2 + ph) * .06, cos(uTime * 1.2 + wp0.z * .1) * .28 + cos(uTime * 3.8 + ph) * .1);
-      mvPosition.xyz += sway * uWind * gust * reach;
-      mvPosition = modelViewMatrix * mvPosition; gl_Position = projectionMatrix * mvPosition;`); };
-  const depthMat = new THREE.MeshDepthMaterial({map: lt, alphaTest: .45, depthPacking: THREE.RGBADepthPacking});
-  const M = new THREE.Matrix4(), Mt = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
-  templates.forEach((T, ti) => {
-    const list = groups[ti]; if (!list.length) return;
-    const br = new THREE.InstancedMesh(T.geo, barkM, list.length); br.castShadow = br.receiveShadow = true;
-    const cm = new THREE.InstancedMesh(cardGeo, cardMat, list.length * T.cards.length); cm.castShadow = true; cm.receiveShadow = true; cm.customDepthMaterial = depthMat;
-    const aTree = new Float32Array(list.length * T.cards.length * 2); let ci = 0;
-    list.forEach((t, i) => {
-      seed = Math.floor(Math.abs(t.x * 733 + t.z * 191)) % 2147483646 + 1;
-      const sc = t.s * 1.35; Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), t.ry); Mt.compose(V.set(t.x, t.y + .2, t.z), Q, S.set(sc, sc * R(.9, 1.12), sc)); br.setMatrixAt(i, Mt);
-      const hue = .24 + R(0, .08), sat = .5 + R(0, .3), lig = .3 + R(0, .12), autumn = rnd() < .07;
-      for (const cd of T.cards) { M.compose(cd.p, new THREE.Quaternion().setFromEuler(cd.e), S.set(cd.s, cd.s, cd.s)); M.premultiply(Mt); cm.setMatrixAt(ci, M);
-        C.setHSL(autumn ? .08 + cd.l * .06 : hue + (cd.l - .5) * .03, sat, lig + cd.l * .1).convertSRGBToLinear(); cm.setColorAt(ci, C); aTree[ci * 2] = t.y; aTree[ci * 2 + 1] = T.top * sc; ci++; }
-    });
-    cm.geometry = cardGeo.clone(); cm.geometry.setAttribute('aTree', new THREE.InstancedBufferAttribute(aTree, 2));
-    cm.instanceColor.needsUpdate = true; scene.add(br); scene.add(cm);
-  });
-}
-/* ---------- natural pines: layered drooping boughs with ragged edges, swaying gently ---------- */
-const pineWindMats = [];
-{
-  const makePine = sd0 => {
-    let ts = sd0; const tr = () => (ts = (ts * 16807) % 2147483647, (ts - 1) / 2147483646);
-    const P = [], Cc = [], H = 9;
-    const tri = (a, b, c, ca, cb, cc) => { P.push(...a, ...b, ...c); Cc.push(...ca, ...cb, ...cc); };
-    const dark = [.05, .18, .06], mid = [.1, .3, .09], tipc = [.2, .44, .12];
-    // trunk
-    for (let k = 0; k < 6; k++) { const a0 = k / 6 * 6.28, a1 = (k + 1) / 6 * 6.28, r0 = .3, r1 = .05, brn = [.25, .17, .1], brn2 = [.18, .12, .07];
-      const p0 = [Math.cos(a0) * r0, 0, Math.sin(a0) * r0], p1 = [Math.cos(a1) * r0, 0, Math.sin(a1) * r0], q0 = [Math.cos(a0) * r1, H, Math.sin(a0) * r1], q1 = [Math.cos(a1) * r1, H, Math.sin(a1) * r1];
-      tri(p0, q0, p1, brn, brn2, brn); tri(p1, q0, q1, brn, brn2, brn2); }
-    // boughs: 11 tiers, each a ring of drooping, ragged branch blades
-    const tiers = 11;
-    for (let k = 0; k < tiers; k++) {
-      const f = k / (tiers - 1), y = 1.6 + f * (H - 1.9), rad = (1 - f) * 2.7 + .35, nb = 9 + Math.floor((1 - f) * 7), droop = .6 + (1 - f) * .5;
-      for (let b = 0; b < nb; b++) {
-        const a = b / nb * 6.28 + tr() * .5 + k, L = rad * (.75 + tr() * .45), w = .55 + tr() * .35, dx = Math.cos(a), dz = Math.sin(a), px = -dz, pz = dx;
-        const root = [0, y + .35, 0], tip = [dx * L, y - droop * (.8 + tr() * .4), dz * L], midL = [dx * L * .55 + px * w, y - droop * .2, dz * L * .55 + pz * w], midR = [dx * L * .55 - px * w, y - droop * .2, dz * L * .55 - pz * w];
-        const under = [dx * L * .5, y - droop * .55, dz * L * .5];
-        tri(root, midL, tip, dark, mid, tipc); tri(root, tip, midR, dark, tipc, mid); tri(midL, under, tip, dark, dark, mid); tri(tip, under, midR, mid, dark, dark);
-      }
-    }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3)); g.computeVertexNormals(); return g;
-  };
-  const pineMat = () => { const m = new THREE.MeshStandardMaterial({vertexColors: true, flatShading: true, roughness: .9, side: THREE.DoubleSide});
-    m.onBeforeCompile = sh => { Object.assign(sh.uniforms, heroTree.uniforms);
-      sh.vertexShader = 'uniform float uTime, uWind;\n' + sh.vertexShader.replace('#include <project_vertex>', `
-        vec4 mvPosition = vec4(transformed, 1.0);
-        #ifdef USE_INSTANCING
-          mvPosition = instanceMatrix * mvPosition; vec3 ip = vec3(instanceMatrix[3]);
-        #else
-          vec3 ip = vec3(0.);
-        #endif
-        vec3 wp0 = (modelMatrix * vec4(ip, 1.)).xyz; float k = pow(clamp(position.y / 9., 0., 1.), 1.6);
-        float gust = .6 + .4 * sin(uTime * .7 + wp0.x * .05) * sin(uTime * .37 + wp0.z * .03);
-        float rr = length(position.xz);
-        mvPosition.x += (sin(uTime * 1.1 + wp0.x * .08) * .35 + sin(uTime * 2.7 + wp0.z) * .06) * k * uWind * gust + sin(uTime * 3.1 + position.y + wp0.x) * .04 * rr * uWind;
-        mvPosition.z += (cos(uTime * .9 + wp0.z * .08) * .22) * k * uWind * gust;
-        mvPosition.y += sin(uTime * 2.6 + position.x * 2. + wp0.z) * .05 * rr * uWind;
-        mvPosition = modelViewMatrix * mvPosition; gl_Position = projectionMatrix * mvPosition;`); };
-    pineWindMats.push(m); return m; };
-  const shapes = [101, 202, 303].map(makePine), mat = pineMat();
-  const groups = shapes.map(() => []); pines.forEach((t, i) => groups[i % 3].push(t));
-  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
-  shapes.forEach((g, k) => { const list = groups[k]; if (!list.length) return; const m = new THREE.InstancedMesh(g, mat, list.length); m.castShadow = m.receiveShadow = true;
-    list.forEach((t, i) => { seed = Math.floor(Math.abs(t.x * 311 + t.z * 97)) % 2147483646 + 1; const sc = t.s * R(.9, 1.15); Q.setFromEuler(new THREE.Euler(R(-.04, .04), t.ry, R(-.04, .04))); M.compose(V.set(t.x, t.y, t.z), Q, S.set(sc, sc * R(.95, 1.25), sc)); m.setMatrixAt(i, M);
-      m.setColorAt(i, C.setHSL(0, 0, R(.85, 1.15))); });
-    m.instanceColor.needsUpdate = true; scene.add(m); });
-  // a big showcase pine by the house
-  const hp = new THREE.Mesh(shapes[1], mat); const hx = 17, hz = -17; hp.position.set(hx, h(hx, hz) - .2, hz); hp.scale.set(2.1, 2.3, 2.1); hp.castShadow = hp.receiveShadow = true; scene.add(hp);
-  colliders.push({x: hx, z: hz, r: .7});
 }
 /* ---------- river visuals: flowing water, the waterfall, stepping stones, drinking deer ---------- */
 const STONES = [];
