@@ -218,6 +218,9 @@ section[hidden]{display:none}
     <div class="avPick" id="avPick"></div>
     </section>
     <section data-tab="game" hidden>
+    <h3>Speed</h3>
+    <label class="row slide">Bike speed <span id="bikeSpdV" style="min-width:44px;text-align:right">100%</span><input type="range" id="optBike" min=".4" max="2" step=".05"></label>
+    <label class="row slide">Walking speed <span id="walkSpdV" style="min-width:44px;text-align:right">100%</span><input type="range" id="optWalk" min=".5" max="2" step=".05"></label>
     <h3>Game</h3>
     <div id="ngRow"><button class="reset" id="newGame">Start a new game</button></div>
     <div id="ngConfirm" hidden><p style="margin:4px 0 10px">This clears your points, recycling, photos and where you're standing. Your sound, key and look settings stay.</p>
@@ -3189,7 +3192,7 @@ function updateMeteors(dt) {
 const SAVE_KEY = 'forest-hospital-v1';
 let saved = null;
 try { saved = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
-const S = Object.assign({music: true, vol: .55, sfx: true, sens: 1, recycled: 0, points: 0}, saved && saved.s);
+const S = Object.assign({music: true, vol: .55, sfx: true, sens: 1, recycled: 0, points: 0, bikeSpd: 1, walkSpd: 1}, saved && saved.s);
 const faceTo = (fx, fz, tx, tz) => Math.atan2(-(tx - fx), -(tz - fz));
 const player = {x: startX, z: startZ};
 let yaw = faceTo(startX, startZ, BX - 4, BZ + 4.6), pitch = -.12;
@@ -3370,6 +3373,10 @@ function applySound() {
 
 /* ---------- menu ---------- */
 const menu = document.getElementById('menu'), $ = id => document.getElementById(id);
+const optBike = $('optBike'), optWalk = $('optWalk');
+{ const show = () => { $('bikeSpdV').textContent = Math.round(S.bikeSpd * 100) + '%'; $('walkSpdV').textContent = Math.round(S.walkSpd * 100) + '%'; };
+  optBike.value = S.bikeSpd; optWalk.value = S.walkSpd; show();
+  optBike.addEventListener('input', () => { S.bikeSpd = +optBike.value; save(); show(); }); optWalk.addEventListener('input', () => { S.walkSpd = +optWalk.value; save(); show(); }); }
 const optMusic = $('optMusic'), optVol = $('optVol'), optSfx = $('optSfx'), optSens = $('optSens');
 optMusic.checked = S.music; optVol.value = S.vol; optSfx.checked = S.sfx; optSens.value = S.sens;
 optMusic.addEventListener('change', () => { S.music = optMusic.checked; applySound(); save(); });
@@ -4212,7 +4219,7 @@ function tick(now) {
   }
   const len = Math.hypot(f, s), moving = len > .05;
   if (len > 1) { f /= len; s /= len; }
-  let sp = riding ? (down('run') ? 13 : 8.5) : down('run') ? 5.6 : 2.6;
+  let sp = riding ? (down('run') ? 13 : 8.5) * (S.bikeSpd || 1) : (down('run') ? 5.6 : 2.6) * (S.walkSpd || 1);
   if (riding && f > 0 && !inSpace) { const ahead = h(player.x - Math.sin(yaw) * 2, player.z - Math.cos(yaw) * 2) - h(player.x, player.z); sp *= Math.max(.65, Math.min(1.8, 1 - ahead * .35)); }
   const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
   let nx = player.x + (fx * f + rx * s) * sp * dt, nz = player.z + (fz * f + rz * s) * sp * dt;
