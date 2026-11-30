@@ -937,17 +937,28 @@ const birds = [];
 /* rabbits hopping around the meadows */
 const rabbits = [];
 {
-  const furR = MS('#9a8676', {roughness: 1}), belly = MS('#e9e0d4', {roughness: 1}), pink = MS('#e8a0a8'), blk = MS('#111111');
+  const furR = MS('#9a8070', {roughness: 1}), furD = MS('#7a6252', {roughness: 1}), furL = MS('#b8a090', {roughness: 1}), belly = MS('#efe6da', {roughness: 1}), pink = MS('#f0a8b4'), earIn = MS('#e8b0b0', {roughness: .9}), blk = MS('#0d0d0d', {roughness: .2}), shine = MS('#ffffff', {roughness: .1}), whisk = MS('#f4f0ea');
   seed = 2718;
-  for (let i = 0; i < 14; i++) {
-    let x, z; do { const a = R(0, 6.28), r = R(15, 140); x = Math.cos(a) * r; z = Math.sin(a) * r; } while (nearPond(x, z, 4) || inside(x, z, 6) || inHouse(x, z, 4) || pathD(x, z) < 2.5);
+  for (let i = 0; i < 16; i++) {
+    let x, z; do { const a = R(0, 6.28), r = i < 6 ? R(14, 38) : R(20, 140); x = BX + Math.cos(a) * r; z = BZ + Math.sin(a) * r; } while (nearPond(x, z, 4) || inside(x, z, 6) || inHouse(x, z, 4) || pathD(x, z) < 2.5);
     const g = new THREE.Group(); scene.add(g); const body = new THREE.Group(); g.add(body);
-    E(.17, .13, .12, 0, .16, 0, furR, body); E(.12, .1, .1, -.08, .13, 0, furR, body); E(.1, .08, .08, .04, .1, 0, belly, body);
-    E(.045, .045, .045, -.2, .17, 0, MS('#ffffff', {roughness: 1}), body);
-    const head = new THREE.Group(); head.position.set(.15, .26, 0); body.add(head);
-    E(.08, .07, .065, 0, 0, 0, furR, head); E(.02, .016, .02, .075, -.01, 0, pink, head);
-    for (const sz of [-1, 1]) { E(.012, .014, .012, .045, .02, sz * .045, blk, head); addGlowEye(head, .06, .022, sz * .07, '#ffe08a', .01); const ear = E(.022, .09, .035, -.02, .1, sz * .03, furR, head); ear.rotation.x = sz * -.2; E(.01, .07, .02, -.012, .1, sz * .032, pink, head).rotation.x = sz * -.2; }
-    for (const sz of [-1, 1]) { E(.08, .05, .04, -.07, .05, sz * .08, furR, body); E(.04, .06, .03, .1, .05, sz * .05, furR, body); }
+    // round fluffy body: haunch, back, chest and a pale belly
+    E(.17, .14, .13, -.02, .17, 0, furR, body); E(.13, .12, .12, -.1, .15, 0, furR, body); E(.11, .1, .1, .07, .15, 0, furL, body); E(.1, .07, .09, .03, .1, 0, belly, body);
+    E(.09, .06, .1, -.02, .26, 0, furD, body); // darker back
+    for (const sz of [-1, 1]) { E(.11, .08, .05, -.1, .1, sz * .09, furR, body); E(.12, .025, .04, -.06, .02, sz * .08, furL, body); // big hind leg and foot
+      E(.025, .07, .025, .12, .06, sz * .045, furL, body); E(.03, .015, .025, .135, .01, sz * .045, belly, body); } // front paws
+    // cotton tail
+    E(.05, .05, .05, -.24, .2, 0, MS('#ffffff', {roughness: 1}), body); E(.035, .035, .035, -.26, .23, .02, MS('#f4f0ea', {roughness: 1}), body);
+    const head = new THREE.Group(); head.position.set(.16, .28, 0); body.add(head);
+    E(.085, .075, .07, 0, 0, 0, furR, head); E(.06, .05, .06, .06, -.02, 0, furL, head); E(.04, .03, .045, .095, -.035, 0, belly, head);
+    E(.016, .012, .02, .125, -.012, 0, pink, head); // nose
+    for (const sz of [-1, 1]) {
+      E(.019, .021, .014, .05, .02, sz * .055, blk, head); E(.006, .006, .004, .058, .03, sz * .066, shine, head); addGlowEye(head, .065, .022, sz * .075, '#ffe08a', .01);
+      const ear = new THREE.Group(); ear.position.set(-.02, .06, sz * .03); ear.rotation.set(sz * -.25, 0, -.15); head.add(ear);
+      E(.026, .1, .034, 0, .09, 0, furR, ear); E(.012, .08, .02, .006, .09, sz * .01, earIn, ear);
+      for (const w of [-1, 1]) { const wh = new THREE.Mesh(new THREE.CylinderGeometry(.002, .002, .13, 3), whisk); wh.rotation.set(Math.PI / 2 + w * .2, 0, sz * .3); wh.position.set(.11, -.02 + w * .008, sz * .06); head.add(wh); }
+    }
+    g.scale.setScalar(1.35); g.traverse(o => { if (o.isMesh) o.castShadow = true; });
     g.position.set(x, h(x, z), z); g.rotation.y = R(0, 6.28);
     rabbits.push({g, body, head, x, z, state: 'nibble', timer: R(1, 4), hop: 0, dir: R(0, 6.28), hops: 0, sp: 0});
   }
@@ -2866,7 +2877,7 @@ const skyClouds = {};
   // an atlas of 8 painted puffs
   const at = document.createElement('canvas'); at.width = 1024; at.height = 1024; const ag = at.getContext('2d');
   for (let tIdx = 0; tIdx < 4; tIdx++) { const ox = (tIdx % 2) * 512, oy = Math.floor(tIdx / 2) * 512; let sd = 11 + tIdx * 17; const r = () => (sd = (sd * 16807) % 2147483647, (sd - 1) / 2147483646);
-    ag.save(); ag.beginPath(); ag.rect(ox, oy, 512, 512); ag.clip(); ag.translate(ox + 64, oy + 70); ag.scale(1.5, 1.5);
+    ag.save(); ag.beginPath(); ag.rect(ox, oy, 512, 512); ag.clip(); ag.translate(ox + 10, oy + 26); ag.scale(1.92, 1.92);
     const blobs = []; const nb = 10 + Math.floor(r() * 10), wide = .9 + r() * .4; for (let k = 0; k < nb; k++) { const a = r() * 6.28, d = Math.sqrt(r()) * 40; blobs.push([128 + Math.cos(a) * d * 1.15 * wide, 134 + Math.sin(a) * d * .7 - r() * 12, 22 + r() * 30]); }
     for (const [x, y, rad] of blobs) { const gr = ag.createRadialGradient(x, y + rad * .15, rad * .2, x, y, rad * 1.25); gr.addColorStop(0, 'rgba(214,222,240,1)'); gr.addColorStop(.72, 'rgba(206,214,236,.95)'); gr.addColorStop(1, 'rgba(206,214,236,0)'); ag.fillStyle = gr; ag.beginPath(); ag.arc(x, y, rad * 1.25, 0, 7); ag.fill(); }
     for (const [x, y, rad] of blobs) { const gr = ag.createRadialGradient(x - rad * .25, y - rad * .45, rad * .05, x, y - rad * .2, rad); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.55, 'rgba(255,255,255,.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); ag.fillStyle = gr; ag.beginPath(); ag.arc(x, y - rad * .2, rad, 0, 7); ag.fill(); }
@@ -2884,7 +2895,7 @@ const skyClouds = {};
   // shape every cloud differently: towering cumulus, long flat banks, little ones, and chains of puffs
   let cs = 9090; const cr = () => (cs = (cs * 16807) % 2147483647, (cs - 1) / 2147483646);
   const P = [];
-  const add = (x, y, z, sc, tier) => P.push({x, y, z, s: sc * (1.1 + cr() * .3) * 1.15, sy: sc * 1.15, tier, tile: Math.floor(cr() * 4), rot: (cr() - .5) * .3});
+  const add = (x, y, z, sc, tier) => P.push({x, y, z, s: sc * (1.1 + cr() * .3), sy: sc, tier, tile: Math.floor(cr() * 4), rot: (cr() - .5) * .3});
   const cumulus = (cx, cy, cz, size, ang) => { const ca = Math.cos(ang), sa = Math.sin(ang), at2 = (u, w) => [cx + ca * u - sa * w, cz + sa * u + ca * w];
     for (let k = 0; k < 18; k++) { const a = cr() * 6.28, r = Math.sqrt(cr()) * size, [x, z] = at2(Math.cos(a) * r * 1.4, Math.sin(a) * r * .7); add(x, cy + cr() * size * .12, z, size * (.75 + cr() * .45), 0); }
     for (let k = 0; k < 14; k++) { const a = cr() * 6.28, r = Math.sqrt(cr()) * size * .6, up = cr(), [x, z] = at2(Math.cos(a) * r * 1.3, Math.sin(a) * r * .6); add(x, cy + size * (.3 + up * .45), z, size * (.8 + cr() * .4) * (1 - up * .3), .55 + up * .25); }
@@ -2896,9 +2907,9 @@ const skyClouds = {};
   // the ones you liked near the house
   cumulus(-30, 70, 135, 22, 0); cumulus(80, 86, 175, 28, .3); cumulus(-140, 62, -90, 22, 1); cumulus(150, 78, -40, 24, 2); cumulus(-90, 92, 210, 26, .7);
   // and all around the sky
-  for (let k = 0; k < 26; k++) {
-    const a = k / 26 * 6.28 + cr() * .2, rad = 230 + cr() * 260, cx = Math.cos(a) * rad, cz = Math.sin(a) * rad, cy = 60 + cr() * 115, kind = cr(), ang = cr() * 6.28;
-    if (kind < .35) cumulus(cx, cy, cz, 14 + cr() * 22, ang); else if (kind < .6) flatBank(cx, cy, cz, 12 + cr() * 14, ang); else if (kind < .82) chain(cx, cy, cz, 9 + cr() * 9, ang); else small(cx, cy, cz, 8 + cr() * 10);
+  for (let k = 0; k < 20; k++) {
+    const a = k / 20 * 6.28 + cr() * .2, rad = 250 + cr() * 220, cx = Math.cos(a) * rad, cz = Math.sin(a) * rad, cy = 70 + cr() * 100;
+    cumulus(cx, cy, cz, 22 + cr() * 14, cr() * 6.28);
   }
   const N = P.length, base = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry();
   g.index = base.index; g.setAttribute('position', base.attributes.position); g.setAttribute('uv', base.attributes.uv); g.instanceCount = N;
@@ -2943,19 +2954,38 @@ function updateHeroClouds() {
 /* ---------- ducks on the pond by the house: a mother, a drake and her ducklings swimming in a line ---------- */
 const ducks = {list: [], trail: [], trailT: 0};
 {
+  const tex = (base, marks, draw) => { const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d'); g.fillStyle = base; g.fillRect(0, 0, 128, 64); draw(g, marks); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t; };
+  // the mother's speckled brown feathers and the drake's fine grey pattern
+  const speck = tex('#9a7650', '#4a321e', (g, m) => { for (let k = 0; k < 220; k++) { const x = Math.random() * 128, y = Math.random() * 64; g.fillStyle = Math.random() < .5 ? m : '#c8a478'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 3, y + 2.5); g.lineTo(x + 6, y); g.lineTo(x + 3, y + 1); g.fill(); } });
+  const vermic = tex('#b4b2aa', '#8a8880', (g, m) => { g.strokeStyle = m; g.lineWidth = .7; for (let y = 0; y < 64; y += 2) { g.beginPath(); for (let x = 0; x <= 128; x += 4) g.lineTo(x, y + Math.sin(x * .7 + y) * .8); g.stroke(); } });
+  const fluff = tex('#f2d65a', '#e0b840', (g, m) => { for (let k = 0; k < 300; k++) { g.fillStyle = Math.random() < .5 ? m : '#fae68a'; g.fillRect(Math.random() * 128, Math.random() * 64, 1.5, 3); } });
   const mk = (kind) => {
     const g = new THREE.Group(), s = kind === 'baby' ? .75 : 1.5;
-    const body = kind === 'drake' ? MS('#9a9a92') : kind === 'baby' ? MS('#e8c84a', {roughness: 1}) : MS('#8a6a48', {roughness: .9});
-    const head = kind === 'drake' ? MS('#1f6a3a', {roughness: .3, metalness: .3}) : kind === 'baby' ? MS('#f2d65a', {roughness: 1}) : MS('#7a5a3c');
-    const bill = MS(kind === 'drake' ? '#e8c84a' : '#e88a2a', {roughness: .5});
-    E(.26, .15, .17, 0, .1, 0, body, g); E(.09, .06, .1, -.25, .17, 0, kind === 'drake' ? MS('#2a2a2a') : body, g); // tail
-    if (kind === 'drake') { E(.13, .1, .13, .16, .14, 0, MS('#6a3a2a'), g); const col2 = new THREE.Mesh(new THREE.TorusGeometry(.065, .012, 6, 16), MS('#f4f4f0')); col2.rotation.x = Math.PI / 2; col2.position.set(.22, .25, 0); g.add(col2); }
-    if (kind !== 'baby') for (const sz of [-1, 1]) { E(.14, .05, .02, -.04, .15, sz * .165, kind === 'drake' ? MS('#8a8a82') : MS('#6a4a30'), g); E(.05, .025, .01, -.06, .14, sz * .184, MS('#2f4fbf', {metalness: .4, roughness: .3}), g); }
-    E(.085, .085, .08, .22, .33, 0, head, g);
-    const bk = new THREE.Mesh(new THREE.BoxGeometry(.1, .025, .06), bill); bk.position.set(.32, .31, 0); g.add(bk);
-    for (const sz of [-1, 1]) E(.014, .014, .012, .27, .35, sz * .06, MS('#111'), g);
+    const bodyM = kind === 'drake' ? new THREE.MeshStandardMaterial({map: vermic, roughness: .8}) : kind === 'baby' ? new THREE.MeshStandardMaterial({map: fluff, roughness: 1}) : new THREE.MeshStandardMaterial({map: speck, roughness: .9});
+    const headM = kind === 'drake' ? MS('#1a6a3a', {roughness: .25, metalness: .45}) : kind === 'baby' ? MS('#f2d65a', {roughness: 1}) : new THREE.MeshStandardMaterial({map: speck, roughness: .9});
+    const billM = MS(kind === 'drake' ? '#e8c84a' : kind === 'baby' ? '#3a3226' : '#e88a2a', {roughness: .45});
+    // boat-shaped body: chest, middle, rear, with a gently raised tail
+    E(.24, .13, .16, 0, .1, 0, bodyM, g); E(.13, .13, .14, .14, .12, 0, kind === 'drake' ? MS('#6a3424', {roughness: .7}) : bodyM, g); E(.14, .1, .12, -.18, .13, 0, bodyM, g);
+    const tl = E(.08, .03, .07, -.3, .19, 0, kind === 'drake' ? MS('#222') : bodyM, g); tl.rotation.z = .5;
+    if (kind === 'drake') { const curl = new THREE.Mesh(new THREE.TorusGeometry(.03, .008, 6, 10, Math.PI * 1.4), MS('#111')); curl.position.set(-.27, .24, 0); g.add(curl); E(.06, .04, .1, -.22, .18, 0, MS('#f4f4f0'), g); }
+    if (kind !== 'baby') for (const sz of [-1, 1]) { // folded wings: layered feathers and the blue patch with white borders
+      const wing = new THREE.Group(); wing.position.set(-.02, .16, sz * .13); wing.rotation.set(sz * .25, 0, .08); g.add(wing);
+      E(.17, .05, .035, 0, 0, 0, kind === 'drake' ? MS('#8e8c86') : bodyM, wing); E(.12, .035, .03, -.07, -.02, sz * .012, kind === 'drake' ? MS('#6a6862') : MS('#6a4a30'), wing);
+      E(.065, .02, .008, -.03, -.01, sz * .03, MS('#f4f4f0'), wing); E(.055, .016, .009, -.03, -.01, sz * .034, MS('#2f4fcf', {metalness: .5, roughness: .25}), wing); }
+    else { for (const sz of [-1, 1]) E(.06, .03, .02, -.02, .14, sz * .13, MS('#c89a3a', {roughness: 1}), g); E(.12, .05, .1, -.05, .18, 0, MS('#7a5a2a', {roughness: 1}), g); } // little wing nubs and a brown back
+    // neck and head
+    E(.055, .09, .055, .2, .22, 0, kind === 'drake' ? headM : bodyM, g);
+    const head = new THREE.Group(); head.position.set(.23, .33, 0); g.add(head);
+    E(.08, .075, .072, 0, 0, 0, headM, head);
+    if (kind === 'drake') { const ring = new THREE.Mesh(new THREE.TorusGeometry(.058, .011, 6, 18), MS('#f6f6f2')); ring.rotation.x = Math.PI / 2; ring.position.set(-.03, -.085, 0); head.add(ring); }
+    if (kind === 'mother') { for (const sz of [-1, 1]) E(.06, .012, .01, .01, .015, sz * .066, MS('#3a2614'), head); } // dark eye stripe
+    if (kind === 'baby') { E(.07, .04, .066, -.01, .04, 0, MS('#7a5a2a', {roughness: 1}), head); for (const sz of [-1, 1]) E(.045, .01, .008, .02, .01, sz * .065, MS('#5a4020'), head); }
+    const bill = new THREE.Mesh(new THREE.BoxGeometry(.11, .022, .06), billM); bill.position.set(.1, -.02, 0); head.add(bill);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(.03, 10, 6), billM); tip.scale.set(1, .35, 1); tip.position.set(.15, -.02, 0); head.add(tip);
+    E(.008, .004, .004, .135, -.005, .012, MS('#222'), head); E(.008, .004, .004, .135, -.005, -.012, MS('#222'), head); // nostrils
+    for (const sz of [-1, 1]) { E(.013, .015, .01, .035, .02, sz * .062, MS('#0d0d0d', {roughness: .15}), head); E(.004, .004, .003, .04, .026, sz * .07, MS('#ffffff'), head); }
     g.scale.setScalar(s); g.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(g);
-    return {g, kind, ph: Math.random() * 6};
+    return {g, kind, head, ph: Math.random() * 6};
   };
   ducks.list.push(mk('mother')); for (let i = 0; i < 5; i++) ducks.list.push(mk('baby')); ducks.drake = mk('drake');
 }
@@ -2982,16 +3012,16 @@ const squirrels = [];
     const tail = new THREE.Group(); tail.position.set(-.1, .1, 0); body.add(tail);
     [[-.03, .05, .055], [-.06, .13, .065], [-.04, .22, .07], [.0, .28, .06]].forEach(([x, y, r], k) => E(r, r * 1.1, r * .8, x, y, 0, k % 2 ? furL : fur, tail));
     const legs = []; for (const [lx, lz] of [[.07, .04], [.07, -.04], [-.06, .05], [-.06, -.05]]) { const lg = new THREE.Group(); lg.position.set(lx, .05, lz); body.add(lg); E(.018, .04, .018, 0, -.03, 0, fur, lg); legs.push(lg); }
-    g.scale.setScalar(2.1); g.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(g);
+    g.scale.setScalar(1.25); g.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(g);
     return {g, body, head, tail, legs, phase: Math.random() * 6, t: Math.random() * 4, state: 'idle', y: 0};
   };
   // trees near home
   const near = leafy.filter(t => Math.hypot(t.x - BX, t.z - BZ) < 75).sort((a, b) => Math.hypot(a.x - BX, a.z - BZ) - Math.hypot(b.x - BX, b.z - BZ)).slice(0, 14);
-  for (let i = 0; i < 6 && i * 2 < near.length; i++) { const tr = near[i * 2]; const s = make(); Object.assign(s, {type: 'tree', tree: tr, alt: near[i * 2 + 1] || tr, a: Math.random() * 6.28, hgt: 0, x: tr.x + 1.2, z: tr.z}); squirrels.push(s); }
+  for (let i = 0; i < 2 && i * 2 < near.length; i++) { const tr = near[i * 2]; const s = make(); Object.assign(s, {type: 'tree', tree: tr, alt: near[i * 2 + 1] || tr, a: Math.random() * 6.28, hgt: 0, x: tr.x + 1.2, z: tr.z}); squirrels.push(s); }
   // fence rails
-  for (let i = 0; i < 3 && fencePosts.length > 10; i++) { const i0 = Math.floor((i + .3) / 3 * (fencePosts.length - 8)); const s = make(); Object.assign(s, {type: 'fence', i0, i1: i0 + 6, u: 0, dir: 1}); squirrels.push(s); }
+  for (let i = 0; i < 1 && fencePosts.length > 10; i++) { const i0 = Math.floor((i + .3) / 3 * (fencePosts.length - 8)); const s = make(); Object.assign(s, {type: 'fence', i0, i1: i0 + 6, u: 0, dir: 1}); squirrels.push(s); }
   // the house roof ridge
-  { const bb = new THREE.Box3().setFromObject(bld); const s = make(); Object.assign(s, {type: 'roof', x0: bb.min.x + 1.5, x1: bb.max.x - 1.5, ry: bb.max.y + .02, rz: (bb.min.z + bb.max.z) / 2, u: .3, dir: 1}); squirrels.push(s); }
+  if (false) { const bb = new THREE.Box3().setFromObject(bld); const s = make(); Object.assign(s, {type: 'roof', x0: bb.min.x + 1.5, x1: bb.max.x - 1.5, ry: bb.max.y + .02, rz: (bb.min.z + bb.max.z) / 2, u: .3, dir: 1}); squirrels.push(s); }
 }
 function updateSquirrels(dt, t) {
   for (const s of squirrels) {
@@ -3000,7 +3030,7 @@ function updateSquirrels(dt, t) {
     s.t -= dt; let moving = false, speed = 0;
     s.tail.rotation.z = Math.sin(t * 3 + s.phase) * .15 + (scared ? .3 : 0); s.body.rotation.x = 0;
     if (s.type === 'tree') {
-      const T = s.tree, trunkR = .3 * T.s + .12, top = 3.4 * T.s;
+      const T = s.tree, trunkR = .27 * T.s + .03, top = 3.2 * T.s;
       if (s.state === 'idle') { s.head.rotation.y = Math.sin(t * 2 + s.phase) * .6; if (scared || s.t < 0) { s.state = s.hgt > .5 ? 'down' : 'up'; s.t = 0; } }
       if (s.state === 'up') { s.hgt += dt * (scared ? 3 : 1.4); s.a += dt * 1.2; moving = true; speed = 2; if (s.hgt > top * (scared ? .95 : .7)) { s.hgt = Math.min(s.hgt, top * .95); s.state = 'idle'; s.t = 2 + Math.random() * 5; } }
       if (s.state === 'down') { s.hgt -= dt * 1.2; s.a -= dt * 1; moving = true; speed = 2; if (s.hgt <= 0) { s.hgt = 0; s.state = 'ground'; s.t = 3 + Math.random() * 4; s.gx = s.tree.x + Math.cos(s.a) * 2.5; s.gz = s.tree.z + Math.sin(s.a) * 2.5; } }
@@ -3011,7 +3041,7 @@ function updateSquirrels(dt, t) {
         s.g.position.set(s.x, h(s.x, s.z) + (moving ? Math.abs(Math.sin(s.phase * 2)) * .08 : 0), s.z); s.body.rotation.z = 0;
       } else { // on the trunk, head up (or down) the bark
         const x = s.tree.x + Math.cos(s.a) * trunkR, z = s.tree.z + Math.sin(s.a) * trunkR; s.x = x; s.z = z;
-        s.g.position.set(x, s.tree.y + .2 + s.hgt, z); s.g.rotation.y = -s.a + Math.PI; s.body.rotation.z = s.state === 'down' ? -Math.PI / 2 : Math.PI / 2;
+        s.g.position.set(x, s.tree.y + .35 + s.hgt, z); s.g.rotation.y = -s.a + Math.PI; s.body.rotation.z = s.state === 'down' ? -Math.PI / 2 : Math.PI / 2;
       }
     } else if (s.type === 'fence') {
       const A = fencePosts[s.i0], B = fencePosts[s.i1]; if (!A || !B) continue;
@@ -3020,7 +3050,7 @@ function updateSquirrels(dt, t) {
       else { s.head.rotation.y = Math.sin(t * 2 + s.phase) * .7; s.body.rotation.z = Math.sin(t * .5 + s.phase) > .6 ? .5 : 0; }
       // follow the rail from post to post
       const f = s.u * (s.i1 - s.i0), k = Math.min(s.i1 - 1, s.i0 + Math.floor(f)), P0 = fencePosts[k], P1 = fencePosts[k + 1], w = f - Math.floor(f);
-      if (P0 && P1) { const x = P0.x + (P1.x - P0.x) * w, z = P0.z + (P1.z - P0.z) * w, y = P0.y + (P1.y - P0.y) * w + .62; s.g.position.set(x, y, z); s.g.rotation.y = Math.atan2(-(P1.z - P0.z) * s.dir, (P1.x - P0.x) * s.dir); }
+      if (P0 && P1) { const x = P0.x + (P1.x - P0.x) * w, z = P0.z + (P1.z - P0.z) * w, y = P0.y + (P1.y - P0.y) * w + .41; s.g.position.set(x, y, z); s.g.rotation.y = Math.atan2(-(P1.z - P0.z) * s.dir, (P1.x - P0.x) * s.dir); }
     } else if (s.type === 'roof') {
       if (s.t < 0 || scared) { s.dir = Math.random() < .5 ? -1 : 1; s.t = 3 + Math.random() * 5; s.run = 1.5 + Math.random() * 2; }
       if (s.run > 0 || scared) { s.u += s.dir * dt * (scared ? .35 : .15); s.run -= dt; moving = true; speed = 3; if (s.u > 1 || s.u < 0) { s.u = Math.max(0, Math.min(1, s.u)); s.dir *= -1; } }
