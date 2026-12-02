@@ -1072,7 +1072,8 @@ const otherRoadD = (x, z) => { let b = 1e9; for (const [[ax, az], [bx, bz]] of S
     let prev = null;
     pts.forEach(([x, z, dx, dz], i) => {
       const px = x - dz * 2.5 * side, pz = z + dx * 2.5 * side;
-      if (inside(px, pz, 1.2) || otherRoadD(px, pz) < 2.05 || inHouse(px, pz, 1)) { prev = null; return; }
+      const ownD = (() => { let b = 1e9; for (let k = 0; k < 7; k++) { const [ax2, az2] = PATH[k], [bx2, bz2] = PATH[k + 1], dx2 = bx2 - ax2, dz2 = bz2 - az2, t2 = Math.max(0, Math.min(1, ((px - ax2) * dx2 + (pz - az2) * dz2) / (dx2 * dx2 + dz2 * dz2))); b = Math.min(b, Math.hypot(px - ax2 - dx2 * t2, pz - az2 - dz2 * t2)); } return b; })();
+      if (inside(px, pz, 1.2) || otherRoadD(px, pz) < 2.05 || inHouse(px, pz, 1) || ownD < 2.35) { prev = null; return; }
       const y = h(px, pz);
       posts.push({x: px, y: y + .5, z: pz, sx: 1, sy: 1, sz: 1, ry: 0}); fencePosts.push({x: px, y: y + .5, z: pz, gap: !prev});
       colliders.push({x: px, z: pz, r: .15});
@@ -2171,7 +2172,7 @@ function beatStop() { if (!beat) return; clearInterval(beat.timer); const b = be
 let followTime = 0, rideAmt = 0, sunsetAmt = 0, dawnAmt = 0;
 const sunriseRide = document.getElementById('sunriseRide');
 const sunsetSong = document.getElementById('sunsetSong');
-const nightRide = document.getElementById('nightRide');
+const nightRide = document.getElementById('nightRide'); nightRide.loop = false; let nightRideOn = false, nightRideDone = false;
 const gH = (x, z) => Math.max(h(x, z), bridgeAt(x, z));
 function updateCar(dt, t) {
   /* slow down for you if you're standing in the road */
@@ -2204,11 +2205,15 @@ function updateCar(dt, t) {
   } else { if (!driverSong.paused) driverSong.pause(); }
   /* night bike rides get their own song */
   /* bike rides at sunrise get their own song */
-  const dawnWant = riding && (dayT < .07 || dayT > .955) && !inSpace && started && !menuOpen && S.music ? 1 : 0;
+  const dawnWant = riding && !nightRideOn && (dayT < .07 || dayT > .955) && !inSpace && started && !menuOpen && S.music ? 1 : 0;
   dawnAmt += (dawnWant - dawnAmt) * Math.min(1, dt * 1.2);
   if (dawnAmt > .01) { if (sunriseRide.paused) { try { const pr = sunriseRide.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {} } sunriseRide.volume = Math.max(0, Math.min(1, S.vol * dawnAmt * (1 - car.near * .9))); }
   else if (!sunriseRide.paused) sunriseRide.pause();
-  const rideWant = riding && nightAmt > .45 && dawnWant === 0 && !inSpace && started && !menuOpen && S.music ? 1 : 0;
+  if (dayT > .5 && dayT < .74) nightRideDone = false; // a new evening: tonight's song hasn't played yet
+  if (dayT > .2 && dayT < .74 && nightRideOn) { nightRideOn = false; nightRide.pause(); }
+  if (!nightRideOn && !nightRideDone && riding && dayT >= .75 && dayT < .955 && !inSpace && started && S.music) { nightRideOn = true; nightRide.currentTime = 0; }
+  if (nightRideOn && nightRide.ended) { nightRideOn = false; nightRideDone = true; }
+  const rideWant = nightRideOn && riding && !inSpace && started && !menuOpen && S.music ? 1 : 0;
   rideAmt += (rideWant - rideAmt) * Math.min(1, dt * 1.2);
   if (rideAmt > .01) { if (nightRide.paused) { try { const pr = nightRide.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {} } nightRide.volume = Math.max(0, Math.min(1, S.vol * rideAmt * (1 - car.near * .9))); }
   else if (!nightRide.paused) nightRide.pause();
@@ -2731,7 +2736,7 @@ const SH_SEGS = [], SH_MAP = [], shAnim = {kayaks: []};
   const mk = (geo, mat, count, shadow = true) => { const m = new THREE.InstancedMesh(geo, mat, Math.max(1, count)); m.castShadow = shadow; m.receiveShadow = true; scene.add(m); return m; };
   seed = 1880;
   // --- Saint-Henri triplexes: brick, flat roofs with cornices, balconies and black outdoor staircases ---
-  const rows = []; // {u, v, w, face}
+  const rows = []; shAnim.rows = rows; // {u, v, w, face}
   const blocked = (u, v) => (u > -72 && u < -23 && v < -54 && v > -90) || (u > 36 && u < 112 && v < -54 && v > -93) || (u > -58 && u < 28 && v > -47 && v < -33);
   const addRow = (vRow, face, uA, uB) => { for (let u = uA; u < uB - 7; ) { const w = R(6.8, 8.2); const uc = u + w / 2; if (!blocked(uc, vRow) && inI(uc, vRow, 10) && inI(uc, vRow - face * 6, 10)) rows.push({u: uc, v: vRow, w, face}); u += w + (rnd() < .1 ? 3 : 0); } };
   const crossU = [-150, -95, -45, 30, 100, 150];
@@ -3062,6 +3067,93 @@ function updateSquirrels(dt, t) {
     }
     s.phase += dt * speed * 6; s.legs.forEach((l, k) => l.rotation.z = moving ? Math.sin(s.phase + (k < 2 ? 0 : Math.PI)) * .8 : 0);
   }
+}
+/* ---------- island details: lawns full of grass and flowers, shrubs, butterflies, pools, benches, lamps, bikes and parked cars ---------- */
+{
+  seed = 6060;
+  const inBox = (x, z, m = 0) => { for (const o of oboxes) { const dx = x - o.x, dz = z - o.z; if (Math.abs(dx) > 30 || Math.abs(dz) > 30) continue; const lx = dx * o.cos - dz * o.sin, lz = dx * o.sin + dz * o.cos; if (Math.abs(lx) < o.hw + m && Math.abs(lz) < o.hd + m) return true; } return false; };
+  const segD = (x, z, segs) => { let b = 1e9; for (const [[ax, az], [bx, bz]] of segs) { const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)); b = Math.min(b, Math.hypot(x - ax - dx * t, z - az - dz * t)); } return b; };
+  const onDrive = (x, z) => { for (const o of suburb.lots) { if (Math.abs(z - (o.garage ? o.gz : o.z + o.gs * (o.w / 2 + 1.6))) < 2 && (x - o.x) * o.face > o.d / 2 - .5 && (x - o.x) * o.face < 12.5) return true; if (Math.abs(z - (o.z - o.gs * 1.6)) < .9 && (x - o.x) * o.face > o.d / 2 && (x - o.x) * o.face < 12.5) return true; } return false; };
+  const blades = [], flowers = [], shrubs = [];
+  const C3 = c => c;
+  // suburb lawns
+  for (let i = 0; i < 70000; i++) {
+    const a = R(0, 6.28), r = Math.sqrt(rnd()) * (IR - 8), x = IC.x + Math.cos(a) * r, z = IC.z + Math.sin(a) * r, y = h(x, z);
+    if (y < LW + .5 || segD(x, z, ISL_SEGS) < 6.6 || inBox(x, z, .3) || onDrive(x, z)) continue;
+    blades.push({x, y: y - .05, z, sx: R(.8, 1.3), sy: R(.5, 1.2), sz: 1, rx: R(-.25, .25), rz: R(-.25, .25), ry: R(0, 6), c: hsl(.25 + R(0, .07), .65 + R(0, .2), .32 + R(0, .14))});
+  }
+  // Saint-Henri: the park, the green strips by the canal and the grass around the big buildings
+  const shZones = [[-70, -25, -88, -56], [-160, 160, -26.3, -22.6], [-160, 160, 22.6, 35], [-160, 160, 96.8, 160], [-160, -100, 48, 90], [100, 160, 48, 90]];
+  for (const [u0, u1, v0, v1] of shZones) { const n = Math.floor((u1 - u0) * (v1 - v0) * 1.2);
+    for (let i = 0; i < n; i++) { const u = R(u0, u1), v = R(v0, v1), [x, z] = fromSH(u, v); if (Math.hypot(x - C2.x, z - C2.z) > R2 - 6 || segD(x, z, SH_SEGS) < 7 || inBox(x, z, .3)) continue;
+      blades.push({x, y: SHL - .05, z, sx: R(.8, 1.3), sy: R(.5, 1.2), sz: 1, rx: R(-.25, .25), rz: R(-.25, .25), ry: R(0, 6), c: hsl(.25 + R(0, .07), .65 + R(0, .2), .32 + R(0, .14))}); } }
+  inst(new THREE.ConeGeometry(.045, .7, 3).translate(0, .35, 0), grassMat, blades, false);
+  // wildflower patches
+  const petals2 = ['#ffffff', '#ffe066', '#f7a8c4', '#b79cf0', '#ff9a6b', '#9fd3ff', '#ff5a7a'].map(col);
+  const patch = (cx, cz, yb, n, rr, test) => { const pc = petals2[Math.floor(rnd() * petals2.length)]; for (let k = 0; k < n; k++) { const x = cx + R(-rr, rr), z = cz + R(-rr, rr); if (!test(x, z)) continue; const s = R(.7, 1.3), y = (yb === null ? h(x, z) : yb); flowers.push({x, y: y + R(.25, .45), z, sx: s, sy: s * .7, sz: s, ry: R(0, 6), c: pc, gy: y}); } };
+  for (let k = 0; k < 90; k++) { const a = R(0, 6.28), r = Math.sqrt(rnd()) * (IR - 12); patch(IC.x + Math.cos(a) * r, IC.z + Math.sin(a) * r, null, 14, 2.2, (x, z) => h(x, z) > LW + .5 && segD(x, z, ISL_SEGS) > 6.6 && !inBox(x, z, .4) && !onDrive(x, z)); }
+  for (let k = 0; k < 40; k++) { const z0 = shZones[k % shZones.length]; const u = R(z0[0], z0[1]), v = R(z0[2], z0[3]), [x, z] = fromSH(u, v); patch(x, z, SHL, 12, 1.8, (x2, z2) => Math.hypot(x2 - C2.x, z2 - C2.z) < R2 - 6 && segD(x2, z2, SH_SEGS) > 7 && !inBox(x2, z2, .4) && Math.abs(toSH(x2, z2)[1]) > 22.6); }
+  inst(new THREE.IcosahedronGeometry(.1, 0), new THREE.MeshLambertMaterial({color: 0xffffff, emissive: col('#222018')}), flowers, false);
+  inst(new THREE.CylinderGeometry(.008, .012, 1, 4).translate(0, -.5, 0), new THREE.MeshLambertMaterial({color: col('#2f8a2a')}), flowers.map(f => ({x: f.x, y: f.y, z: f.z, sx: 1, sy: f.y - f.gy, sz: 1})), false);
+  // round shrubs at the corners of suburban houses and along the canal
+  for (const o of suburb.lots) for (const s2 of [-1, 1]) { const x = o.x + o.face * (o.d / 2 + .8), z = o.z + s2 * (o.w / 2 - .4); if (rnd() < .75 && !onDrive(x, z)) shrubs.push({x, y: h(x, z) + .35, z, sx: R(.6, .9), sy: R(.5, .75), sz: R(.6, .9), ry: R(0, 6), c: hsl(.3 + R(0, .06), .5, .24 + R(0, .08))}); }
+  for (const sd of [-1, 1]) for (let u = -140; u < 140; u += R(7, 12)) { const [x, z] = fromSH(u, sd * 24.6); if (Math.hypot(x - C2.x, z - C2.z) < R2 - 8 && !inBox(x, z, .5)) shrubs.push({x, y: SHL + .35, z, sx: R(.6, 1), sy: R(.5, .8), sz: R(.6, 1), ry: R(0, 6), c: hsl(.3 + R(0, .06), .5, .24 + R(0, .08))}); }
+  inst(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial({color: 0xffffff, flatShading: true}), shrubs, true);
+  const blooms = []; shrubs.forEach(sh => { if (rnd() < .5) { const pc = petals2[Math.floor(rnd() * petals2.length)]; for (let k = 0; k < 7; k++) { const a = R(0, 6.28), b = R(.2, 1.3); blooms.push({x: sh.x + Math.cos(a) * Math.sin(b) * sh.sx, y: sh.y + Math.cos(b) * sh.sy * .9, z: sh.z + Math.sin(a) * Math.sin(b) * sh.sz, sx: 1, sy: 1, sz: 1, c: pc}); } } });
+  inst(new THREE.IcosahedronGeometry(.09, 0), new THREE.MeshLambertMaterial({color: 0xffffff, emissive: col('#222018')}), blooms, false);
+  // backyard pools, trampolines and patio tables in the suburb
+  const pools = [], tramps = [], tables = [];
+  suburb.lots.forEach(o => { const bx = o.x - o.face * (o.d / 2 + 7), bz = o.z + R(-2, 2); if (h(bx, bz) < LW + .7 || Math.hypot(bx - IC.x, bz - IC.z) > IR - 12) return; const r = rnd();
+    if (r < .16) pools.push([bx, bz]); else if (r < .26) tramps.push([bx, bz]); else if (r < .5) tables.push([bx, bz]); });
+  const poolM = new THREE.MeshStandardMaterial({color: col('#3fb4e8'), roughness: .1, metalness: .2, emissive: col('#0a3a5a'), emissiveIntensity: .3}), edgeM = MS('#e8e4dc');
+  for (const [x, z] of pools) { const y = h(x, z); const e = new THREE.Mesh(new THREE.BoxGeometry(7.2, .2, 4.2), edgeM); e.position.set(x, y + .05, z); e.receiveShadow = true; scene.add(e); const w = new THREE.Mesh(new THREE.BoxGeometry(6.4, .05, 3.4), poolM); w.position.set(x, y + .17, z); scene.add(w); oboxes.push({x, z, hw: 3.6, hd: 2.1, cos: 1, sin: 0}); }
+  for (const [x, z] of tramps) { const y = h(x, z); const ring = new THREE.Mesh(new THREE.TorusGeometry(1.8, .07, 6, 28).rotateX(Math.PI / 2), MS('#2f6fd6')); ring.position.set(x, y + .9, z); scene.add(ring);
+    const mat = new THREE.Mesh(new THREE.CircleGeometry(1.7, 28).rotateX(-Math.PI / 2), MS('#1a1a1a')); mat.position.set(x, y + .88, z); scene.add(mat);
+    for (let k = 0; k < 6; k++) { const a = k / 6 * 6.28, l = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, .9, 5), MS('#9aa0a6')); l.position.set(x + Math.cos(a) * 1.75, y + .45, z + Math.sin(a) * 1.75); scene.add(l); } colliders.push({x, z, r: 1.9}); }
+  for (const [x, z] of tables) { const y = h(x, z); const tb = new THREE.Mesh(new THREE.CylinderGeometry(.6, .6, .05, 16), MS('#f4f2ec')); tb.position.set(x, y + .75, z); scene.add(tb); const leg = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, .75, 6), MS('#9aa0a6')); leg.position.set(x, y + .37, z); scene.add(leg);
+    const um = new THREE.Mesh(new THREE.ConeGeometry(1.3, .45, 8, 1, true), MS(['#e8453c', '#2f9fd6', '#f2c230', '#3fa34d'][Math.floor(rnd() * 4)], {side: THREE.DoubleSide})); um.position.set(x, y + 2.3, z); scene.add(um); const pole = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, 2.2, 5), MS('#ddd')); pole.position.set(x, y + 1.2, z); scene.add(pole);
+    for (let k = 0; k < 3; k++) { const a = k / 3 * 6.28 + .5, ch = new THREE.Mesh(new THREE.BoxGeometry(.45, .45, .45), MS('#f4f2ec')); ch.position.set(x + Math.cos(a) * 1.1, y + .23, z + Math.sin(a) * 1.1); scene.add(ch); } colliders.push({x, z, r: .7}); }
+  // Saint-Henri: heritage lamps and benches along the canal, hydrants and bins, a BIXI bike station, cars parked along the streets
+  const lampM = MS('#1f2326', {metalness: .5, roughness: .4}), benchW = MS('#7a5232'), benchI = MS('#2a2d30');
+  const lampPts = [], benchPts = [];
+  for (const sd of [-1, 1]) for (let u = -150; u < 150; u += 24) { const [x, z] = fromSH(u, sd * 22.8); if (Math.hypot(x - C2.x, z - C2.z) < R2 - 6 && Math.abs(u - 95) > 4) lampPts.push([x, z]);
+    const [bx, bz] = fromSH(u + 12, sd * 22.2); if (Math.hypot(bx - C2.x, bz - C2.z) < R2 - 6 && Math.abs(u + 12 - 95) > 4) benchPts.push([bx, bz, sd]); }
+  for (const L of SH_SEGS) { const [[ax, az], [bx, bz]] = L, Ln = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / Ln, uz = (bz - az) / Ln; for (let d = 12; d < Ln - 6; d += 28) lampPts.push([ax + ux * d - uz * 5.9, az + uz * d + ux * 5.9]); }
+  const lp = new THREE.InstancedMesh(new THREE.CylinderGeometry(.07, .11, 4.4, 8).translate(0, 2.2, 0), lampM, lampPts.length), lh = new THREE.InstancedMesh(new THREE.CylinderGeometry(.28, .14, .5, 8), lampM, lampPts.length), lb = new THREE.InstancedMesh(new THREE.SphereGeometry(.2, 10, 8), suburb.bulbMat || (suburb.bulbMat = new THREE.MeshBasicMaterial({color: col('#fff3c8')})), lampPts.length);
+  const M = new THREE.Matrix4(); lampPts.forEach(([x, z], i) => { M.makeTranslation(x, SHL, z); lp.setMatrixAt(i, M); M.makeTranslation(x, SHL + 4.5, z); lh.setMatrixAt(i, M); M.makeTranslation(x, SHL + 4.25, z); lb.setMatrixAt(i, M); colliders.push({x, z, r: .15}); }); scene.add(lp, lh, lb);
+  for (const [x, z, sd] of benchPts) { const g = new THREE.Group(); g.position.set(x, SHL, z); g.rotation.y = Math.atan2(CN.x * sd, CN.z * sd) + Math.PI; scene.add(g);
+    for (let k = 0; k < 3; k++) { const sl = new THREE.Mesh(new THREE.BoxGeometry(1.8, .05, .12), benchW); sl.position.set(0, .46, -.18 + k * .15); g.add(sl); } for (let k = 0; k < 2; k++) { const bk = new THREE.Mesh(new THREE.BoxGeometry(1.8, .1, .04), benchW); bk.position.set(0, .7 + k * .16, .24); bk.rotation.x = -.15; g.add(bk); }
+    for (const lx of [-.8, .8]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(.06, .46, .5), benchI); leg.position.set(lx, .23, .02); g.add(leg); } }
+  // BIXI bike station on Rue Saint-Ambroise near the market
+  { const [sx, sz] = fromSH(48, -44.4); const dock = new THREE.Mesh(new THREE.BoxGeometry(9, .12, .5), MS('#c8202a')); dock.position.set(sx, SHL + .1, sz); dock.rotation.y = Math.atan2(CD.x, CD.z) - Math.PI / 2; scene.add(dock);
+    const kiosk = new THREE.Mesh(new THREE.BoxGeometry(.6, 2, .5), MS('#c8202a')); const [kx, kz] = fromSH(43, -44.4); kiosk.position.set(kx, SHL + 1, kz); kiosk.rotation.y = dock.rotation.y; scene.add(kiosk);
+    for (let k = 0; k < 6; k++) { const [x, z] = fromSH(44.8 + k * 1.3, -44.6); const b = makeBike(); b.position.set(x, SHL, z); b.rotation.y = Math.atan2(CN.x, CN.z) + Math.PI / 2; b.scale.setScalar(.95); scene.add(b); } }
+  // hydrants and bins on the sidewalks
+  const hyd = [], bins = []; for (const [[ax, az], [bx, bz]] of SH_SEGS) { const Ln = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / Ln, uz = (bz - az) / Ln; for (let d = 18; d < Ln - 6; d += 40) { hyd.push([ax + ux * d + uz * 5.2, az + uz * d - ux * 5.2]); bins.push([ax + ux * (d + 9) - uz * 5.4, az + uz * (d + 9) + ux * 5.4]); } }
+  const hB = new THREE.InstancedMesh(new THREE.CylinderGeometry(.16, .2, .8, 10).translate(0, .4, 0), MS('#d6302a', {roughness: .4}), hyd.length), hT = new THREE.InstancedMesh(new THREE.SphereGeometry(.17, 10, 6), MS('#f2c230', {roughness: .4}), hyd.length);
+  hyd.forEach(([x, z], i) => { M.makeTranslation(x, SHL + .15, z); hB.setMatrixAt(i, M); M.makeTranslation(x, SHL + .98, z); hT.setMatrixAt(i, M); }); scene.add(hB, hT);
+  const bn = new THREE.InstancedMesh(new THREE.CylinderGeometry(.3, .26, 1, 12).translate(0, .5, 0), MS('#2f6f3a', {roughness: .5}), bins.length); bins.forEach(([x, z], i) => { M.makeTranslation(x, SHL + .15, z); bn.setMatrixAt(i, M); }); scene.add(bn);
+  // cars parked along both sides of the streets
+  const parked = []; for (const [[ax, az], [bx, bz]] of SH_SEGS) { const Ln = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / Ln, uz = (bz - az) / Ln, nx = -uz, nz = ux;
+    for (let d = 10; d < Ln - 8; d += R(6.5, 9)) for (const s2 of [-1, 1]) if (rnd() < .45) { const x = ax + ux * d + nx * s2 * 3.3, z = az + uz * d + nz * s2 * 3.3; if (!inBox(x, z, .5)) parked.push([x, z, Math.atan2(-uz * s2, ux * s2)]); } }
+  const CARC = ['#d6453a', '#2f6fd6', '#f2f2f2', '#2b2f35', '#9aa0a6', '#3fa34d', '#f2c230', '#1f3f6f', '#7a2f8a'];
+  const pB = new THREE.InstancedMesh(new THREE.BoxGeometry(4.2, .75, 1.8).translate(0, .62, 0), new THREE.MeshStandardMaterial({roughness: .35, metalness: .4}), parked.length), pC = new THREE.InstancedMesh(new THREE.BoxGeometry(2.2, .62, 1.62).translate(-.25, 1.3, 0), MS('#2a3a4a', {roughness: .1, metalness: .5}), parked.length);
+  const pW = new THREE.InstancedMesh(new THREE.CylinderGeometry(.33, .33, .26, 12).rotateX(Math.PI / 2), MS('#151515'), parked.length * 4), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0), tc = new THREE.Color();
+  parked.forEach(([x, z, ry], i) => { Q.setFromAxisAngle(Y, ry); M.compose(V.set(x, SHL + .05, z), Q, S1); pB.setMatrixAt(i, M); pC.setMatrixAt(i, M); pB.setColorAt(i, tc.set(CARC[Math.floor(rnd() * CARC.length)]).convertSRGBToLinear());
+    const c = Math.cos(ry), s3 = Math.sin(ry); let k = 0; for (const wx of [-1.35, 1.35]) for (const wz of [-.82, .82]) { M.compose(V.set(x + wx * c + wz * s3, SHL + .38, z - wx * s3 + wz * c), Q, S1); pW.setMatrixAt(i * 4 + k++, M); }
+    oboxes.push({x, z, hw: 2.15, hd: .95, cos: Math.cos(ry), sin: Math.sin(ry)}); });
+  pB.instanceColor && (pB.instanceColor.needsUpdate = true); for (const m of [pB, pC]) { m.castShadow = true; m.receiveShadow = true; } scene.add(pB, pC, pW);
+  // flower boxes on Saint-Henri balconies
+  if (shAnim.rows) { const boxesF = [], fl = []; shAnim.rows.forEach(o => { if (rnd() < .45) { const F = {x: CN.x * o.face, z: CN.z * o.face}, [cx, cz] = fromSH(o.u, o.v), pc = petals2[Math.floor(rnd() * petals2.length)];
+      for (const lvl of [0, 1]) if (rnd() < .7) { const x = cx + F.x * 1.35, z = cz + F.z * 1.35, y = SHL + 3.6 + lvl * 3.15; boxesF.push({x, y, z, sx: o.w * .6, sy: .25, sz: .3, ry: Math.atan2(F.x, F.z)});
+        for (let k = 0; k < 6; k++) { const a = (k / 5 - .5) * o.w * .55; fl.push({x: x + CD.x * a * (o.face), y: y + .22, z: z + CD.z * a * (o.face), sx: 1.4, sy: 1.2, sz: 1.4, c: pc}); } } } });
+    inst(new THREE.BoxGeometry(1, 1, 1), MS('#7a4a2a'), boxesF, false); inst(new THREE.IcosahedronGeometry(.1, 0), new THREE.MeshLambertMaterial({color: 0xffffff, emissive: col('#222018')}), fl, false); }
+  // butterflies over both islands
+  const wing = sgn => new THREE.CircleGeometry(.11, 10).scale(1, .75, 1).rotateX(-Math.PI / 2).translate(sgn * .1, 0, 0), wc = ['#ff8a1f', '#ffd23f', '#ffffff', '#5aa0ff', '#ff6fae'];
+  const homes = []; for (let i = 0; i < 40; i++) { const a = R(0, 6.28), r = Math.sqrt(rnd()) * (IR - 20); homes.push([IC.x + Math.cos(a) * r, IC.z + Math.sin(a) * r]); }
+  for (let i = 0; i < 25; i++) { const z0 = shZones[i % shZones.length]; homes.push(fromSH(R(z0[0], z0[1]), R(z0[2], z0[3]))); }
+  homes.forEach(([hx, hz], i) => { const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({color: col(wc[i % wc.length]), side: THREE.DoubleSide}); const l = new THREE.Mesh(wing(-1), m), r = new THREE.Mesh(wing(1), m);
+    g.add(l, r, new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, .12, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({color: 0x222222}))); scene.add(g); flies.push({g, l, r, hx, hz, ph: R(0, 6.28), sp: R(.25, .5), rad: R(1.5, 4)}); });
 }
 /* ---------- river visuals: flowing water, the waterfall, stepping stones, drinking deer ---------- */
 const STONES = [];
@@ -4110,6 +4202,19 @@ fitUI(); addEventListener('resize', fitUI);
     // start the day parked by Marché Atwater in Saint-Henri, far from home
     { const [mx, mz] = fromSH(30, -50); let bi = 0, bd = 1e18; ROUTE.forEach((p, i) => { const d = (p[0] - mx) ** 2 + (p[1] - mz) ** 2; if (d < bd) { bd = d; bi = i; } }); car.d = routeLen[bi]; }
   }
+}
+/* give every instanced mesh a bounding sphere that covers all its copies, so far-away groups aren't wrongly hidden */
+{
+  const M = new THREE.Matrix4(), P = new THREE.Vector3(), Sc = new THREE.Vector3(), Qd = new THREE.Quaternion();
+  scene.traverse(o => {
+    if (!o.isInstancedMesh || !o.frustumCulled || o.count < 1) return;
+    if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+    const br = o.geometry.boundingSphere.radius, box = new THREE.Box3(); let ms = 0;
+    for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M); M.decompose(P, Qd, Sc); if (P.y < -500) continue; box.expandByPoint(P); ms = Math.max(ms, Sc.x, Sc.y, Sc.z); }
+    if (box.isEmpty()) return;
+    const sph = new THREE.Sphere(); box.getBoundingSphere(sph); sph.radius += br * ms + 1;
+    o.geometry = o.geometry.clone(); o.geometry.boundingSphere = sph;
+  });
 }
 /* which animal is in the shot? */
 const SPECIES = ['Deer', 'Rabbit', 'Beaver', 'Billie', 'Yookie', 'Cat', 'Bird', 'Butterfly', 'Duck', 'Squirrel'];
